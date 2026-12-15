@@ -1,0 +1,21 @@
+# Демо-стенд: MS SQL + веб-панель, повторяющая сценарий Excel-кнопки.
+#   export MSSQL_PASSWORD='Str0ng!Passw0rd'
+#   docker compose up -d mssql && ./demo/run.sh
+services:
+  mssql:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_PASSWORD:?задайте MSSQL_PASSWORD}
+      MSSQL_PID: Developer
+    ports:
+      - "1433:1433"
+    volumes:
+      - mssql-data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      retries: 10
+
+volumes:
+  mssql-data:

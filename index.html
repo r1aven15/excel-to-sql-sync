@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Excel → MS SQL: синхронизация модели проекта</title>
+<meta name="description" content="Кнопка в Excel выгружает лист «БД» в единую базу MS SQL: транзакция, резервная копия, блокировка параллельного запуска. Прототип с реальными замерами.">
+<style>
+:root{
+  --ink:#121a24; --muted:#66727f; --line:#e3e7ec; --bg:#f7f9fb; --card:#fff;
+  --green:#1a7f4b; --green-soft:#e9f6ef; --dark:#0e1620;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif}
+a{color:var(--green)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header.top{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:10}
+header.top .wrap{display:flex;align-items:center;gap:14px;height:60px}
+.badge{background:var(--green);color:#fff;font-size:11px;font-weight:700;letter-spacing:.6px;
+  padding:5px 8px;border-radius:5px}
+.brand{font-weight:650}
+nav{margin-left:auto;display:flex;gap:18px;font-size:14px}
+nav a{color:var(--muted);text-decoration:none}
+nav a:hover{color:var(--ink)}
+.hero{padding:56px 0 34px}
+.hero h1{margin:0 0 14px;font-size:40px;line-height:1.15;letter-spacing:-.5px}
+.hero p{color:var(--muted);font-size:18px;max-width:720px;margin:0 0 24px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.btn{display:inline-block;padding:12px 20px;border-radius:9px;text-decoration:none;font-weight:600;font-size:15px}
+.btn.primary{background:var(--green);color:#fff}
+.btn.primary:hover{background:#15663d}
+.btn.ghost{background:#fff;border:1px solid var(--line);color:var(--ink)}
+.btn.ghost:hover{border-color:#c9d1d9}
+section{padding:34px 0}
+h2{font-size:24px;margin:0 0 18px;letter-spacing:-.2px}
+h3{font-size:17px;margin:0 0 8px}
+.muted{color:var(--muted)}
+.grid{display:grid;gap:16px}
+.g4{grid-template-columns:repeat(4,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g2{grid-template-columns:repeat(2,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px}
+.num b{display:block;font-size:30px;line-height:1.1;letter-spacing:-.5px}
+.num span{color:var(--muted);font-size:13px}
+.num b.ok{color:var(--green)}
+video{width:100%;border-radius:14px;border:1px solid var(--line);display:block;background:#000}
+figure{margin:0}
+figcaption{color:var(--muted);font-size:13px;margin-top:8px}
+pre{background:var(--dark);color:#cfdae6;padding:16px;border-radius:12px;overflow:auto;
+  font:12.5px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;margin:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}
+.k{color:#7fd1a0}.s{color:#e6c07b}.c{color:#6b7c8f}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:600;font-size:13px}
+ol.steps{counter-reset:s;list-style:none;padding:0;margin:0}
+ol.steps li{counter-increment:s;position:relative;padding:0 0 18px 44px}
+ol.steps li:before{content:counter(s);position:absolute;left:0;top:0;width:28px;height:28px;
+  border-radius:50%;background:var(--green-soft);color:var(--green);font-weight:700;font-size:14px;
+  display:grid;place-items:center}
+.tag{display:inline-block;background:var(--green-soft);color:#14603a;font-size:12px;
+  padding:3px 9px;border-radius:999px;font-weight:600}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px;background:#fff}
+.mock{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.mock-bar{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.mock-body{padding:16px}
+.mock table{font-size:12.5px}
+.mock th,.mock td{padding:7px 10px}
+.mock .scroll{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.modal-bg{position:fixed;inset:0;background:rgba(16,24,32,.45);display:none;place-items:center;z-index:50}
+.modal-bg.on{display:grid}
+.modal{background:#fff;border-radius:14px;padding:24px;width:420px;max-width:92vw;
+  box-shadow:0 20px 60px rgba(0,0,0,.28)}
+.modal input{width:100%;padding:11px 12px;border:1px solid #cfd6de;border-radius:8px;font:inherit;margin-top:6px}
+.modal .acts{display:flex;justify-content:flex-end;gap:10px;margin-top:18px}
+.hint{font-size:13px;color:#b23c2a;margin-top:8px;min-height:18px}
+.bar{height:4px;background:#e9edf1;border-radius:4px;overflow:hidden;margin-top:12px;display:none}
+.bar.on{display:block}
+.bar i{display:block;height:100%;width:0;background:var(--green);transition:width .45s}
+.result{display:none;margin-top:16px}
+.result.on{display:block}
+@media (max-width:860px){
+  .g4,.g3,.g2{grid-template-columns:1fr}
+  .hero h1{font-size:30px}
+  nav{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <span class="badge">XLSM → SQL</span>
+    <span class="brand">Excel → MS SQL</span>
+    <nav>
+      <a href="#video">Видео</a>
+      <a href="#numbers">Замеры</a>
+      <a href="#how">Как устроено</a>
+      <a href="#run">Запуск</a>
+      <a href="#files">Файлы</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap hero">
+  <h1>Кнопка в Excel, которая выгружает модель проекта в единую базу</h1>
+  <p>Лист «БД» уходит в MS SQL одним пакетом: 16 200 строк за 0,8 секунды.
+     Замена проекта целиком в одной транзакции, резервная копия каждой версии,
+     блокировка параллельного запуска, отказ при дублях.</p>
+  <div class="cta">
+    <a class="btn primary" href="#video">Смотреть демо</a>
+    <a class="btn ghost" href="https://github.com/r1aven15/excel-to-sql-sync">Код на GitHub</a>
+  </div>
+</div>
+
+<section id="video">
+  <div class="wrap">
+    <h2>Демо: 16 200 строк за 0,8 с</h2>
+    <figure>
+      <video controls playsinline preload="metadata" poster="screenshot.png">
+        <source src="demo-sync.mp4" type="video/mp4">
+        Ваш браузер не проигрывает видео. <a href="demo-sync.mp4">Скачать файл</a>.
+      </video>
+      <figcaption>Запись прогона на MS SQL Server 2022. Данные синтетические,
+        объём и структура — как в реальной модели проекта.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="numbers">
+  <div class="wrap">
+    <h2>Замеры на модели заказчика</h2>
+    <div class="grid g4">
+      <div class="card num"><b class="ok">16 200</b><span>строк на листе «БД»</span></div>
+      <div class="card num"><b>0,80 с</b><span>полная замена проекта</span></div>
+      <div class="card num"><b>4,7 МБ</b><span>пакет данных, один вызов</span></div>
+      <div class="card num"><b>0</b><span>дублей после повторной заливки</span></div>
+    </div>
+    <div class="grid g2" style="margin-top:16px">
+      <div class="card">
+        <h3>Что проверено</h3>
+        <table>
+          <tr><td>Повторная заливка</td><td>16 200 заменено, дублей нет</td></tr>
+          <tr><td>Резервная копия</td><td>16 200 строк, номер партии</td></tr>
+          <tr><td>Дубли A–M в файле</td><td>отказ, код 50004</td></tr>
+          <tr><td>Неверное подтверждение</td><td>отказ, код 50002</td></tr>
+          <tr><td>Параллельный запуск</td><td>отказ, код 50003</td></tr>
+          <tr><td>Сверка суммы значений</td><td>совпала до копейки</td></tr>
+        </table>
+      </div>
+      <div class="card">
+        <h3>Что было в задаче</h3>
+        <p class="muted" style="margin:0 0 12px">20–30 Excel-моделей проектов, у каждой
+        свой файл. Нужна одна база на сервере и кнопка «Синхронизировать с SQL»
+        на листе «БД».</p>
+        <p class="muted" style="margin:0">Главный риск — не код, а неотредактированная
+        копия файла: кнопка с забытым названием проекта затирает чужие данные.
+        Поэтому подтверждение вводом названия, сверка с именем файла и резервная
+        копия каждой версии.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>Как устроено</h2>
+    <div class="grid g2">
+      <div class="card">
+        <ol class="steps">
+          <li><h3>Сборка пакета</h3>
+            <p class="muted" style="margin:0">VBA читает A2:M{последняя строка} и собирает
+            JSON. Никаких построчных INSERT по сети — один вызов процедуры.</p></li>
+          <li><h3>Разбор на сервере</h3>
+            <p class="muted" style="margin:0"><code>OPENJSON</code> раскладывает пакет
+            во временную таблицу, проверяет дубли по всем 13 столбцам.</p></li>
+          <li><h3>Замена в транзакции</h3>
+            <p class="muted" style="margin:0">Блокировка по проекту, резервная копия
+            прежней версии, удаление и вставка. Любая ошибка — полный откат.</p></li>
+          <li><h3>Ответ в Excel</h3>
+            <p class="muted" style="margin:0">Сколько строк загружено и заменено,
+            номер партии в бэкапе. Ошибки — понятным текстом на русском.</p></li>
+        </ol>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <pre style="border-radius:14px"><span class="c">-- замена проекта целиком, всё или ничего</span>
+<span class="k">BEGIN TRANSACTION</span>
+
+<span class="k">EXEC</span> @rc = sp_getapplock
+     @Resource = @Project,
+     @LockMode = <span class="s">'Exclusive'</span>,
+     @LockOwner = <span class="s">'Transaction'</span>,
+     @LockTimeout = 0
+
+<span class="c">-- дубли A–M → отказ</span>
+<span class="k">IF EXISTS</span> (<span class="k">SELECT</span> 1 <span class="k">FROM</span> #Rows
+   <span class="k">GROUP BY</span> Project, DataDate, DataType,
+            Level1, Level2, Level3, PriceType,
+            Section, Article, SubArticle,
+            Comment, [Month], Amount
+   <span class="k">HAVING</span> <span class="k">COUNT</span>(*) &gt; 1)
+  <span class="k">THROW</span> 50004, N<span class="s">'Дубли в листе «БД»'</span>, 1
+
+<span class="c">-- копия прежней версии</span>
+<span class="k">INSERT INTO</span> dbo.FactDataBackup
+<span class="k">SELECT</span> @batch, ... <span class="k">FROM</span> dbo.FactData
+<span class="k">WHERE</span> Project = @Project
+
+<span class="k">DELETE FROM</span> dbo.FactData <span class="k">WHERE</span> Project = @Project
+<span class="k">INSERT INTO</span> dbo.FactData <span class="k">SELECT</span> ... <span class="k">FROM</span> #Rows
+
+<span class="k">COMMIT</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="mock">
+  <div class="wrap">
+    <h2>Макет интерфейса</h2>
+    <p class="muted" style="margin-top:-8px">Кликабельно. Цифры — из реального прогона,
+      база здесь не подключена.</p>
+    <div class="mock">
+      <div class="mock-bar">
+        <span class="badge">XLSM</span>
+        <b>Модель Проекта-Демо.xlsm</b>
+        <span class="muted" style="margin-left:auto;font-size:13px">лист «БД» · 16 200 строк · A–M</span>
+      </div>
+      <div class="mock-body">
+        <button class="btn primary" id="sync" style="border:0;cursor:pointer">Синхронизировать с SQL</button>
+        <div class="bar" id="bar"><i></i></div>
+        <div class="scroll" style="margin-top:14px">
+          <table>
+            <tr><th>Проект</th><th>Дата</th><th>Тип данных</th><th>Показатель 1</th><th>Цены</th><th>Раздел</th><th>Статья</th><th>Месяц</th><th>Значение</th></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>финансовые</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-1</td><td>28.01.2025</td><td>122 464,17</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>финансовые</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-2</td><td>28.02.2025</td><td>302 532,25</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>макро</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-3</td><td>28.03.2025</td><td>153 491,72</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>макро</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-4</td><td>28.04.2025</td><td>744 369,44</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>финансовые</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-5</td><td>28.05.2025</td><td>95 632,72</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>производственные</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-6</td><td>28.06.2025</td><td>34 960,95</td></tr>
+            <tr><td>Проект-Демо</td><td>27.11.2026</td><td>макро</td><td>Показатель-1</td><td>прогнозные</td><td>Доходы</td><td>Статья-7</td><td>28.07.2025</td><td>240 501,77</td></tr>
+          </table>
+        </div>
+        <div class="result" id="res">
+          <div class="grid g4" style="margin-top:16px">
+            <div class="num"><b class="ok">16 200</b><span>строк загружено</span></div>
+            <div class="num"><b>16 200</b><span>строк заменено</span></div>
+            <div class="num"><b>0,80 с</b><span>заняло</span></div>
+            <div class="num"><b>16 200</b><span>в резервной копии</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="modal-bg" id="mbg">
+  <div class="modal">
+    <h3 style="margin:0 0 6px">Замена данных проекта</h3>
+    <p class="muted" style="margin:0">Будет заменено <b>16 200</b> строк проекта
+      «Проект-Демо». Введите название, чтобы подтвердить:</p>
+    <input id="conf" placeholder="Название проекта" autocomplete="off">
+    <div class="hint" id="err"></div>
+    <div class="acts">
+      <button class="btn ghost" id="cancel" style="border:1px solid var(--line);cursor:pointer">Отмена</button>
+      <button class="btn primary" id="ok" style="border:0;cursor:pointer">Подтвердить</button>
+    </div>
+  </div>
+</div>
+
+<section id="run">
+  <div class="wrap">
+    <h2>Запустить у себя</h2>
+    <div class="grid g2">
+      <div class="card">
+        <h3>Демо-стенд</h3>
+        <pre>export MSSQL_PASSWORD='Str0ng!Passw0rd'
+docker compose up -d mssql
+./demo/run.sh
+
+<span class="c"># панель: http://127.0.0.1:5055</span></pre>
+        <p class="muted" style="font-size:14px;margin:12px 0 0">Скрипт развернёт схему,
+          загрузит модель и поднимет панель с тем же сценарием, что у кнопки.</p>
+      </div>
+      <div class="card">
+        <h3>В Excel</h3>
+        <pre>1. sql/01_schema.sql, sql/02_procedures.sql
+2. лист «Настройки»: сервер, база, логин
+3. импорт vba/modSync.bas
+4. кнопка → SyncWithSQL
+5. сохранить как .xlsm</pre>
+        <p class="muted" style="font-size:14px;margin:12px 0 0">Требуется SQL Server 2016+
+          (нужен OPENJSON), Excel 2010+ на Windows, провайдер MSOLEDBSQL.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="files">
+  <div class="wrap">
+    <h2>Файлы</h2>
+    <div class="grid g3">
+      <div class="card"><h3>Схема и процедуры</h3>
+        <p class="muted" style="font-size:14px">Таблица фактов A–M, бэкап по партиям,
+        <code>usp_SyncProject</code>, <code>usp_ListProjects</code>,
+        <code>usp_ClearProject</code>.</p>
+        <p><a href="sql/01_schema.sql">01_schema.sql</a> ·
+           <a href="sql/02_procedures.sql">02_procedures.sql</a></p></div>
+      <div class="card"><h3>Кнопка в Excel</h3>
+        <p class="muted" style="font-size:14px">Подтверждение, проверка имени файла,
+        сборка JSON, отправка, понятные ошибки.</p>
+        <p><a href="vba/modSync.bas">vba/modSync.bas</a></p></div>
+      <div class="card"><h3>Тест</h3>
+        <p class="muted" style="font-size:14px">Заливка, дубли, блокировки, сверка
+        сумм — сквозной прогон на реальном файле.</p>
+        <p><a href="test_sync.py">test_sync.py</a></p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    Прототип: MS SQL Server 2022 + Excel VBA.
+    Код: <a href="https://github.com/r1aven15/excel-to-sql-sync">github.com/r1aven15/excel-to-sql-sync</a>
+  </div>
+</footer>
+
+<script>
+const mbg = document.getElementById('mbg');
+const bar = document.getElementById('bar');
+document.getElementById('sync').onclick = () => {
+  document.getElementById('err').textContent = '';
+  document.getElementById('conf').value = '';
+  mbg.classList.add('on');
+  setTimeout(() => document.getElementById('conf').focus(), 60);
+};
+document.getElementById('cancel').onclick = () => mbg.classList.remove('on');
+document.getElementById('ok').onclick = () => {
+  const typed = document.getElementById('conf').value.trim();
+  if (typed !== 'Проект-Демо') {
+    document.getElementById('err').textContent = 'Название не совпадает со значением в столбце A.';
+    return;
+  }
+  mbg.classList.remove('on');
+  bar.classList.add('on');
+  bar.firstElementChild.style.width = '35%';
+  setTimeout(() => {
+    bar.firstElementChild.style.width = '100%';
+    document.getElementById('res').classList.add('on');
+    setTimeout(() => bar.classList.remove('on'), 700);
+  }, 800);
+};
+</script>
+</body>
+</html>
