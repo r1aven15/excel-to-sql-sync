@@ -78,7 +78,7 @@ def state():
 
 
 PAGE = """<!doctype html><html lang="ru"><meta charset="utf-8">
-<title>Модель Проекта-1.xlsm — синхронизация с SQL</title>
+<title>Модель {{ file }} — синхронизация с SQL</title>
 <style>
 :root{--ink:#1c2430;--muted:#6b7787;--line:#dfe3e8;--accent:#1a7f4b;--accent2:#e8f5ee}
 *{box-sizing:border-box}body{margin:0;font:14px/1.45 -apple-system,Segoe UI,Roboto,Arial,sans-serif;
@@ -120,7 +120,7 @@ pre{margin:12px 0 0;background:#0f1720;color:#c8d6e5;padding:12px 14px;border-ra
 </style>
 <header>
   <span class="badge">XLSM</span>
-  <span class="title">Модель Проекта-1.xlsm</span>
+  <span class="title">Модель {{ file }}</span>
   <div class="tabs"><span class="tab">Изначальные данные</span><span class="tab on">БД</span></div>
 </header>
 <main>
@@ -239,8 +239,10 @@ def cell(value):
 def index():
     rows = rows_from_xlsx()
     preview = [[cell(c) for c in r] for r in rows[:40]]
+    project = rows[0][0]
     return render_template_string(PAGE, rows=f"{len(rows):,}".replace(",", " "),
-                                  project=rows[0][0], headers=HEADERS, preview=preview)
+                                  project=project, file=f"{project}.xlsm",
+                                  headers=HEADERS, preview=preview)
 
 
 @app.route("/api/sync", methods=["POST"])
